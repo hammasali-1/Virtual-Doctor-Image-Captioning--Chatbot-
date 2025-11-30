@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{{ settings.brand_name if settings else 'Aidme' }}</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/remixicon@4.3.0/fonts/remixicon.css" />
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+  <script>mermaid.initialize({startOnLoad:true});</script>
+</head>
+<body class="app gradient-{{ settings.theme if settings else 'purple-blue' }}">
+  <header class="topbar glass">
+    <div class="brand">
+      <span class="logo">✚</span>
+      <span>{{ settings.brand_name if settings else 'Aidme' }}</span>
+    </div>
+    <div class="actions">
+      <button id="mobileMenuBtn" class="icon-btn" aria-label="Menu"><i class="ri-menu-2-line"></i></button>
+      <button id="themeToggle" class="icon-btn" aria-label="Toggle theme"><i class="ri-moon-clear-line"></i></button>
+      <button id="shareLink" class="icon-btn" title="Copy link"><i class="ri-link"></i></button>
+      {% if user %}
+        <a href="/profile" class="icon-btn" title="Profile" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center"><i class="ri-user-3-line"></i></a>
+        <a href="/logout" class="icon-btn" title="Logout" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center"><i class="ri-logout-box-line"></i></a>
+        {% if user and user.role.value == 'admin' %}
+        <a href="/admin" class="icon-btn" title="Admin" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center"><i class="ri-dashboard-line"></i></a>
+        {% endif %}
+        <a href="/chat" id="navChat" class="icon-btn" title="Chat" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center"><i class="ri-chat-3-line"></i></a>
+      {% endif %}
+    </div>
+  </header>
+  {% if user %}
+  <div id="mobileMenu" class="mobile-menu">
+    <button class="menu-item" id="mmChat"><i class="ri-chat-3-line"></i> Chat</button>
+    <a class="menu-item" id="mmProfile" href="/profile"><i class="ri-user-3-line"></i> Profile</a>
+    <button class="menu-item" id="mmTheme"><i class="ri-moon-clear-line"></i> Theme</button>
+    <button class="menu-item" id="mmLink"><i class="ri-link"></i> Copy Link</button>
+    <a class="menu-item" href="/logout"><i class="ri-logout-box-line"></i> Logout</a>
+    {% if user and user.role.value == 'admin' %}
+    <a class="menu-item" href="/admin"><i class="ri-dashboard-line"></i> Admin</a>
+    {% endif %}
+  </div>
+  {% endif %}
+  <main class="content-offset">
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="footer">© {{ settings.footer_name if settings else 'HA' }} ✚ Aid</footer>
+  <script>
+    window.__uid = {{ user.id if user else 'null' }};
+  </script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

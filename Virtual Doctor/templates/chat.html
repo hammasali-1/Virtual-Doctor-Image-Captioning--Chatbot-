@@ -1,0 +1,222 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="layout">
+  <aside class="sidebar glass" id="sidebar">
+    <div class="sidebar-header sticky">
+      <h2>Chats</h2>
+      <div class="header-actions">
+        <button id="toggleSidebar" class="icon-btn" title="Toggle"><i class="ri-menu-3-line"></i></button>
+      </div>
+    </div>
+    <div class="sidebar-actions">
+      <button id="newChat" class="btn primary"><i class="ri-add-line"></i> New Chat</button>
+      <button id="deleteAll" class="btn danger"><i class="ri-delete-bin-7-line"></i> Delete All</button>
+    </div>
+    <ul id="chatList" class="list">
+      {% for s in sessions %}
+      <li data-id="{{ s.id }}" class="chat-item {% if loop.first %}active{% endif %}">
+        <div class="row">
+          <div class="label"><i class="ri-chat-3-line"></i><span class="title">{{ s.title }}</span></div>
+          <div class="actions">
+            <button class="icon-btn edit" title="Rename"><i class="ri-pencil-line"></i></button>
+            <button class="icon-btn del" title="Delete"><i class="ri-delete-bin-line"></i></button>
+          </div>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+  </aside>
+  <div id="scrim" class="scrim"></div>
+  <div class="rail"></div>
+  <section class="chat glass">
+    <div class="chat-header">
+      <div class="agent">
+        <button id="chatHeaderToggle" class="icon-btn" title="Chats"><i class="ri-menu-3-line"></i></button>
+        <div class="avatar">A</div>
+        <div class="meta">
+          <div class="name">Aidme</div>
+          <div class="status"><span class="dot online"></span> Online</div>
+        </div>
+      </div>
+      <div class="chips">
+        <span class="chip">Credits <strong id="credits">{{ user.credits }}</strong></span>
+      </div>
+    </div>
+
+    <div id="messages" class="messages"></div>
+
+    <form id="chatForm" class="composer" enctype="multipart/form-data">
+      <input type="hidden" name="sid" id="sidField" />
+      <label class="upload">
+        <input type="file" name="image" id="imageInput" accept="image/*" />
+        <i class="ri-image-add-line"></i>
+      </label>
+      <textarea name="prompt" class="prompt" placeholder="Describe your symptoms or upload an image..." required></textarea>
+      <button type="submit" class="send"><i class="ri-send-plane-2-line"></i></button>
+    </form>
+  </section>
+</div>
+<button id="sidebarToggleFloat" class="icon-btn float-toggle" title="Toggle"><i class="ri-menu-3-line"></i></button>
+<div id="confirmScrim" class="dialog-scrim"></div>
+<div id="confirmDialog" class="dialog glass">
+  <h3><i class="ri-delete-bin-7-line"></i> Confirm Delete</h3>
+  <p id="confirmText">Are you sure?</p>
+  <div class="actions">
+    <button class="btn" id="cancelConfirm">Cancel</button>
+    <button class="btn danger" id="okConfirm">Delete</button>
+  </div>
+</div>
+<script>
+const sessions = Array.from(document.querySelectorAll('.chat-item')).map(el=>({id:parseInt(el.dataset.id), title:el.querySelector('.title')?.textContent || el.textContent}));
+const uid = {{ user.id }};
+const lastKey = 'aidme_last_sid_'+uid;
+let savedSid = parseInt(localStorage.getItem(lastKey)||'0');
+let currentSid = sessions.find(s=>s.id===savedSid)?.id || (sessions.length ? sessions[0].id : null);
+document.getElementById('sidField').value = currentSid || '';
+function loadMessages(){
+  if(!currentSid) return;
+  fetch(`/api/chat/session/${currentSid}/messages`).then(r=>{ if(!r.ok){ if(r.status===401||r.status===403){ location.href='/login?error=inactive'; } return []; } return r.json(); }).then(msgs=>{
+    const m = document.getElementById('messages');
+    m.innerHTML = '';
+    msgs.forEach(x=>{
+      const div = document.createElement('div');
+      div.className = `msg ${x.role} animate-in`;
+      let content = marked.parse(x.content || '');
+      if(x.image_url){ content = `<img src="${x.image_url}" class="uploaded"/>` + content; }
+      div.innerHTML = content;
+      m.appendChild(div);
+    });
+    m.scrollTop = m.scrollHeight;
+  });
+}
+loadMessages();
+function createNewChat(){
+  const form = new FormData();
+  form.append('title','New Consultation');
+  fetch('/api/chat/session',{method:'POST', body:form}).then(r=>r.json()).then(s=>{
+    currentSid = s.id;
+    const li = document.createElement('li');
+    li.dataset.id = s.id; li.className='chat-item active';
+    li.innerHTML = `<div class="row"><div class="label"><i class="ri-chat-3-line"></i><span class="title">${s.title}</span></div><div class="actions"><button class="icon-btn edit" title="Rename"><i class="ri-pencil-line"></i></button><button class="icon-btn del" title="Delete"><i class="ri-delete-bin-line"></i></button></div></div>`;
+    document.getElementById('chatList').prepend(li);
+    bindChatItem(li);
+    loadMessages();
+    document.getElementById('sidField').value = currentSid || '';
+    localStorage.setItem(lastKey, String(currentSid));
+  });
+}
+document.getElementById('newChat').onclick = createNewChat;
+function bindChatItem(li){
+  li.onclick = (e)=>{
+    if(e.target.closest('.actions')) return;
+    document.querySelectorAll('.chat-item').forEach(el=>el.classList.remove('active'));
+    li.classList.add('active');
+    currentSid = parseInt(li.dataset.id);
+    document.getElementById('sidField').value = currentSid || '';
+    localStorage.setItem(lastKey, String(currentSid));
+    loadMessages();
+  };
+  const edit = li.querySelector('.edit');
+  const del = li.querySelector('.del');
+  edit.onclick = ()=>{
+    const currentTitle = li.querySelector('.title').textContent;
+    const title = prompt('Rename chat', currentTitle);
+    if(!title) return;
+    const form = new FormData(); form.append('title', title);
+    fetch(`/api/chat/session/${li.dataset.id}`,{method:'PATCH', body: form}).then(()=>{ li.querySelector('.title').textContent = title; });
+  };
+  del.onclick = ()=>{
+    openConfirm('Delete this chat?', ()=>{ fetch(`/api/chat/session/${li.dataset.id}`,{method:'DELETE'}).then(()=>{ if(parseInt(li.dataset.id)===currentSid){ currentSid=null; } li.remove(); }); });
+  };
+}
+document.querySelectorAll('.chat-item').forEach(bindChatItem);
+document.getElementById('deleteAll').onclick = ()=>{ openConfirm('Delete all chats?', ()=>{ fetch('/api/chat/sessions',{method:'DELETE'}).then(()=>{ document.getElementById('chatList').innerHTML=''; currentSid=null; createNewChat(); }); }); };
+document.getElementById('chatForm').onsubmit = (e)=>{
+  e.preventDefault();
+  if(!currentSid) return;
+  const form = new FormData(e.target);
+  form.set('sid', currentSid);
+  const sendBtn = e.target.querySelector('.send');
+  sendBtn.disabled = true;
+  fetch('/api/chat/send',{method:'POST', body:form}).then(async r=>{
+    if(!r.ok){ if(r.status===401||r.status===403){ location.href='/login?error=inactive'; return; } const data = await r.json(); alert(data.detail || 'Error'); return; }
+    return r.json();
+  }).then(data=>{
+    if(!data) return;
+    document.getElementById('credits').textContent = data.credits;
+    const m = document.getElementById('messages');
+    const holder = document.createElement('div');
+    holder.className = 'msg assistant loading';
+    holder.innerHTML = '<div class="shimmer" style="width:60%"></div>';
+    m.appendChild(holder);
+    // Parse once, then reveal with CSS animation to avoid freeze
+    const finalHTML = marked.parse(data.content || '');
+    setTimeout(()=>{
+      holder.className = 'msg assistant appear';
+      holder.innerHTML = finalHTML;
+      m.scrollTop = m.scrollHeight;
+    }, 200);
+    e.target.reset();
+  }).catch(err=>{
+    const m = document.getElementById('messages');
+    const holder = document.createElement('div');
+    holder.className = 'msg assistant';
+    holder.innerHTML = marked.parse(`# Aidme Setup Required\n\n- Request failed.\n- Please retry.\n\nError: ${err?.name || 'NetworkError'}`);
+    m.appendChild(holder);
+    m.scrollTop = m.scrollHeight;
+  }).finally(()=>{ sendBtn.disabled = false; });
+};
+const sidebarEl = document.getElementById('sidebar');
+const floatToggle = document.getElementById('sidebarToggleFloat');
+const scrim = document.getElementById('scrim');
+const isMobile = ()=>window.matchMedia('(max-width:820px)').matches;
+function syncSidebarToggleBtn(){
+  const hidden = sidebarEl.classList.contains('hidden');
+  if(floatToggle){ floatToggle.style.display = 'none'; }
+  const chtBtn = document.getElementById('chatHeaderToggle');
+  if(chtBtn){ chtBtn.style.display = hidden ? 'inline-flex' : 'none'; }
+}
+function showSidebar(){
+  sidebarEl.classList.remove('hidden');
+  if(isMobile()){ sidebarEl.classList.add('modal'); scrim.classList.add('show'); }
+  else { sidebarEl.classList.remove('modal'); scrim.classList.remove('show'); }
+  syncSidebarToggleBtn();
+}
+function hideSidebar(){ sidebarEl.classList.add('hidden'); sidebarEl.classList.remove('modal'); scrim.classList.remove('show'); syncSidebarToggleBtn(); }
+syncSidebarToggleBtn();
+document.getElementById('toggleSidebar').onclick = ()=>{ if(sidebarEl.classList.contains('hidden')) showSidebar(); else hideSidebar(); };
+document.getElementById('sidebarToggleFloat').onclick = ()=>{ showSidebar(); };
+const cht = document.getElementById('chatHeaderToggle'); if(cht){ cht.onclick = ()=>{ if(sidebarEl.classList.contains('hidden')) showSidebar(); else hideSidebar(); }; }
+scrim.onclick = ()=>{ hideSidebar(); };
+window.addEventListener('resize', ()=>{ if(!isMobile()){ sidebarEl.classList.remove('modal'); scrim.classList.remove('show'); } syncSidebarToggleBtn(); });
+// Mobile: hide sidebar initially and create a new chat by default
+if(isMobile()){ hideSidebar(); }
+if(!currentSid){ createNewChat(); } else { loadMessages(); }
+// Image preview on select
+const imgInput = document.getElementById('imageInput');
+if(imgInput){
+  imgInput.addEventListener('change', ()=>{
+    const file = imgInput.files && imgInput.files[0];
+    if(!file) return;
+    const url = URL.createObjectURL(file);
+    const m = document.getElementById('messages');
+    const bubble = document.createElement('div');
+    bubble.className = 'msg user animate-in preview';
+    bubble.innerHTML = `<img src="${url}" class="uploaded"/>` + marked.parse(document.querySelector('textarea[name=prompt]').value || '');
+    m.appendChild(bubble);
+    m.scrollTop = m.scrollHeight;
+    // revoke after a short delay
+    setTimeout(()=>URL.revokeObjectURL(url), 4000);
+  });
+}
+const cs = document.getElementById('confirmScrim');
+const cd = document.getElementById('confirmDialog');
+const ct = document.getElementById('confirmText');
+const okc = document.getElementById('okConfirm');
+const canc = document.getElementById('cancelConfirm');
+function openConfirm(text, onok){ ct.textContent = text || 'Are you sure?'; cs.classList.add('show'); cd.classList.add('show'); okc.onclick = ()=>{ closeConfirm(); if(onok) onok(); }; }
+function closeConfirm(){ cs.classList.remove('show'); cd.classList.remove('show'); }
+if(canc){ canc.onclick = closeConfirm; }
+if(cs){ cs.onclick = closeConfirm; }
+</script>
+{% endblock %}

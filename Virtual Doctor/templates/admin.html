@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="grid two-col">
+  <div class="card glass fade-in">
+    <h2>Overview</h2>
+    <p>Total users: {{ count_users }}</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <a href="/admin/users" class="btn primary">Manage Users</a>
+      <a href="/admin/settings" class="btn">Settings</a>
+    </div>
+  </div>
+  <div class="card glass fade-in">
+    <h2>Tips</h2>
+    <ul>
+      <li>Adjust default credits and theme in Settings</li>
+      <li>Deactivate accounts to restrict access</li>
+    </ul>
+  </div>
+</section>
+{% endblock %}

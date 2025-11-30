@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card glass fade-in">
+  <h2>Customize Aidme</h2>
+  <form method="post" action="/admin/settings" class="form">
+    <label>Brand Name<input name="brand_name" value="{{ settings.brand_name }}"/></label>
+    <label>Footer Name<input name="footer_name" value="{{ settings.footer_name }}"/></label>
+    <label>Default Credits<input type="number" name="default_credits" value="{{ settings.default_credits }}"/></label>
+    <label>Theme<select name="theme">
+      <option value="purple-blue" {% if settings.theme=='purple-blue' %}selected{% endif %}>Purple-Blue</option>
+      <option value="pink-orange" {% if settings.theme=='pink-orange' %}selected{% endif %}>Pink-Orange</option>
+      <option value="teal-indigo" {% if settings.theme=='teal-indigo' %}selected{% endif %}>Teal-Indigo</option>
+    </select></label>
+    <button class="btn primary">Save</button>
+  </form>
+</section>
+{% endblock %}

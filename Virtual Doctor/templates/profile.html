@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="grid two-col">
+  <div class="card glass fade-in">
+    <div style="display:flex;align-items:center;gap:12px">
+      <div class="avatar">{{ user.name[:1] }}</div>
+      <div>
+        <h2 style="margin:0">{{ user.name }}</h2>
+        <div class="status">Joined • {{ user.created_at.strftime('%Y-%m-%d') if user.created_at else '' }}</div>
+      </div>
+    </div>
+    <div class="chips" style="margin:12px 0;display:flex;gap:8px;flex-wrap:wrap">
+      <span class="chip"><i class="ri-user-3-line"></i> {{ user.username }}</span>
+      <span class="chip"><i class="ri-mail-line"></i> {{ user.email }}</span>
+      <span class="chip"><i class="ri-shield-user-line"></i> {{ user.role.value|capitalize }}</span>
+      <span class="chip"><i class="ri-flashlight-line"></i> Credits <strong>{{ user.credits }}</strong></span>
+      <span class="chip"><i class="ri-check-line"></i> {{ 'Active' if user.is_active else 'Inactive' }}</span>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px">
+      <div class="card glass" style="padding:16px">
+        <h3 style="margin-top:0">Reset Password</h3>
+        <form method="post" action="/profile/password" class="form">
+          <label>Old Password<input type="password" name="old_password" required/></label>
+          <label>New Password<input type="password" name="new_password" required/></label>
+          <button class="btn primary" type="submit"><i class="ri-key-2-line"></i> Update Password</button>
+        </form>
+      </div>
+      <div class="card glass" style="padding:16px">
+        <h3 style="margin-top:0">Delete Account</h3>
+        {% if user.role.value == 'admin' %}
+          <p class="status"><i class="ri-lock-2-line"></i> Admin accounts cannot be deleted.</p>
+          <button class="btn danger" disabled title="Locked"><i class="ri-lock-2-line"></i> Delete Account</button>
+        {% else %}
+        <form method="post" action="/profile/delete" class="form" onsubmit="return confirm('Type DELETE to confirm and then press OK');">
+          <label>Type DELETE to confirm<input type="text" name="confirm" placeholder="DELETE" required/></label>
+          <button class="btn danger" type="submit"><i class="ri-delete-bin-7-line"></i> Delete Account</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

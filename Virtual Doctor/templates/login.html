@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="auth">
+  <div class="auth-card glass fade-in">
+    <h1>Sign In</h1>
+    <div class="auth-meta">Access your Virtual Doctor</div>
+    {% if error %}
+    <div class="notice error appear"><i class="ri-error-warning-line"></i> {{ error }}</div>
+    {% endif %}
+    <form method="post" action="/login" class="form">
+      <label>
+        <div class="input-row">
+          <span class="icon"><i class="ri-mail-line"></i></span>
+          <input type="email" name="email" placeholder="Email" required />
+        </div>
+      </label>
+      <label>
+        <div class="input-row">
+          <span class="icon"><i class="ri-lock-2-line"></i></span>
+          <input type="password" name="password" placeholder="Password" required />
+        </div>
+      </label>
+      <button type="submit" class="btn primary">Login</button>
+    </form>
+    <div class="auth-links">New here? <a href="/signup">Create an account</a></div>
+  </div>
+</section>
+{% endblock %}

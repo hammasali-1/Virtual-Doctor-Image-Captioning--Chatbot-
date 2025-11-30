@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="grid two-col">
+  <div class="card glass fade-in">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h2>All Users</h2>
+      <div style="display:flex;gap:8px"><button id="openCreate" class="btn primary"><i class="ri-user-add-line"></i> Create User</button></div>
+    </div>
+    <div class="chips" style="margin:8px 0">
+      <span class="chip">Total: {{ stats.total }}</span>
+      <span class="chip">Admins: {{ stats.admins }}</span>
+      <span class="chip">Users: {{ stats.users }}</span>
+      <span class="chip">Active: {{ stats.active }}</span>
+      <span class="chip">Inactive: {{ stats.inactive }}</span>
+    </div>
+    <div class="table-wrap">
+      <table class="table glass">
+      <thead><tr><th>ID</th><th>Name</th><th>Username</th><th>Email</th><th>Role</th><th>Credits</th><th>Active</th><th>Actions</th></tr></thead>
+      <tbody>
+      {% for u in users %}
+        <tr>
+          <td>{{ u.id }}</td><td>{{ u.name }}</td><td>{{ u.username }}</td><td>{{ u.email }}</td><td>{{ u.role.value }}</td><td>{{ u.credits }}</td><td>{{ 'Yes' if u.is_active else 'No' }}</td>
+          <td>
+            <label class="switch"><input type="checkbox" class="toggle" data-id="{{ u.id }}" {% if u.is_active %}checked{% endif %} {% if u.id == user.id %}disabled{% endif %}><span>Active</span></label>
+            <button class="btn" data-action="edit" data-id="{{ u.id }}" data-name="{{ u.name }}" data-username="{{ u.username }}" data-email="{{ u.email }}" data-role="{{ u.role.value }}" data-credits="{{ u.credits }}">Edit</button>
+            {% if u.id != user.id %}
+            <form method="post" action="/admin/users/{{ u.id }}/delete" class="inline" onsubmit="return confirm('Delete user?');">
+              <button class="btn danger">Delete</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+<div id="userDialogScrim" class="dialog-scrim"></div>
+<div id="userDialog" class="dialog glass">
+  <h3><i class="ri-user-settings-line"></i> Edit User</h3>
+  <form id="userForm">
+    <input type="hidden" name="uid" id="f_uid" />
+    <div class="row">
+      <label style="flex:1">Name<input name="name" id="f_name" placeholder="Full name" required/></label>
+      <label style="flex:1">Username<input name="username" id="f_username" placeholder="Unique username" required/></label>
+    </div>
+    <div class="row">
+      <label style="flex:1">Email<input type="email" name="email" id="f_email" placeholder="name@example.com" required/></label>
+      <label style="flex:1">Role<select name="role" id="f_role"><option value="user">User</option><option value="admin">Admin</option></select></label>
+    </div>
+    <label>Credits<input type="number" name="credits" id="f_credits" min="0" placeholder="0"/></label>
+    <div class="actions">
+      <button type="button" class="btn" id="cancelEdit">Cancel</button>
+      <button type="submit" class="btn primary">Save</button>
+    </div>
+  </form>
+  </div>
+<script>
+  const ds = document.getElementById('userDialogScrim');
+  const dlg = document.getElementById('userDialog');
+  function openDlg(data){
+    document.getElementById('f_uid').value = data.id;
+    document.getElementById('f_name').value = data.name;
+    document.getElementById('f_username').value = data.username;
+    document.getElementById('f_email').value = data.email;
+    document.getElementById('f_role').value = data.role;
+    document.getElementById('f_credits').value = data.credits;
+    ds.classList.add('show'); dlg.classList.add('show');
+  }
+  function closeDlg(){ ds.classList.remove('show'); dlg.classList.remove('show'); }
+  document.getElementById('cancelEdit').onclick = closeDlg;
+  document.querySelectorAll('button[data-action="edit"]').forEach(btn=>{
+    btn.onclick = ()=>{
+      const data = {
+        id: btn.dataset.id,
+        name: btn.dataset.name,
+        username: btn.dataset.username,
+        email: btn.dataset.email,
+        role: btn.dataset.role,
+        credits: btn.dataset.credits,
+      };
+      openDlg(data);
+    };
+  });
+  ds.onclick = closeDlg;
+  document.getElementById('userForm').onsubmit = (e)=>{
+    e.preventDefault();
+    const uid = document.getElementById('f_uid').value;
+    const td = document.querySelector(`button[data-id="${uid}"]`)?.closest('td');
+    const activeEl = td?.querySelector('.toggle');
+    const fd = new FormData();
+    fd.append('name', document.getElementById('f_name').value);
+    fd.append('username', document.getElementById('f_username').value);
+    fd.append('email', document.getElementById('f_email').value);
+    fd.append('role', document.getElementById('f_role').value);
+    fd.append('credits', document.getElementById('f_credits').value);
+    fd.append('is_active', String(activeEl?.checked ?? true));
+    fetch(`/admin/users/${uid}/update`,{method:'POST', body:fd}).then(async r=>{
+      if(!r.ok){ try{ const d = await r.json(); alert(d.detail || 'Error'); }catch{ alert('Error updating user'); } return; }
+      const row = td.closest('tr');
+      row.children[1].textContent = fd.get('name');
+      row.children[2].textContent = fd.get('username');
+      row.children[3].textContent = fd.get('email');
+      row.children[4].textContent = fd.get('role');
+      row.children[5].textContent = fd.get('credits');
+      row.children[6].textContent = (activeEl?.checked ? 'Yes' : 'No');
+      closeDlg();
+    });
+  };
+  document.querySelectorAll('.toggle').forEach(tg=>{
+    tg.onchange = ()=>{
+      const uid = tg.dataset.id;
+      const row = tg.closest('tr');
+      const fd = new FormData();
+      fd.append('name', row.children[1].textContent.trim());
+      fd.append('username', row.children[2].textContent.trim());
+      fd.append('email', row.children[3].textContent.trim());
+      fd.append('role', row.children[4].textContent.trim());
+      fd.append('credits', row.children[5].textContent.trim());
+      fd.append('is_active', String(tg.checked));
+      fetch(`/admin/users/${uid}/update`,{method:'POST', body:fd}).then(async r=>{
+        if(!r.ok){ try{ const d = await r.json(); alert(d.detail || 'Error'); }catch{ alert('Error updating user'); } tg.checked = !tg.checked; return; }
+        row.children[6].textContent = (tg.checked ? 'Yes' : 'No');
+      });
+    };
+  });
+</script>
+<div id="createDialogScrim" class="dialog-scrim"></div>
+<div id="createDialog" class="dialog glass">
+  <h3><i class="ri-user-add-line"></i> Create User</h3>
+  <form id="createForm" method="post" action="/admin/users">
+    <div class="row">
+      <label style="flex:1">Name<input name="name" placeholder="Full name" required/></label>
+      <label style="flex:1">Username<input name="username" placeholder="Unique username" required/></label>
+    </div>
+    <div class="row">
+      <label style="flex:1">Email<input type="email" name="email" placeholder="name@example.com" required/></label>
+      <label style="flex:1">Password<input type="password" name="password" placeholder="Strong password" required/></label>
+    </div>
+    <div class="row">
+      <label style="flex:1">Role<select name="role"><option value="user">User</option><option value="admin">Admin</option></select></label>
+      <label style="flex:1">Credits<input type="number" name="credits" value="5" placeholder="5"/></label>
+    </div>
+    <div class="actions">
+      <button type="button" class="btn" id="cancelCreate">Cancel</button>
+      <button type="submit" class="btn primary">Create</button>
+    </div>
+  </form>
+  </div>
+<script>
+  const cds = document.getElementById('createDialogScrim');
+  const cdg = document.getElementById('createDialog');
+  function openCreate(){ cds.classList.add('show'); cdg.classList.add('show'); }
+  function closeCreate(){ cds.classList.remove('show'); cdg.classList.remove('show'); }
+  document.getElementById('openCreate').onclick = openCreate;
+  document.getElementById('cancelCreate').onclick = closeCreate;
+  cds.onclick = closeCreate;
+  document.getElementById('createForm').onsubmit = (e)=>{
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    fetch('/admin/users',{method:'POST', body:fd}).then(async r=>{
+      if(!r.ok){ try{ const d = await r.json(); alert(d.detail || 'Error'); }catch{ alert('Error creating user'); } return; }
+      location.reload();
+    });
+  };
+</script>
+{% endblock %}
